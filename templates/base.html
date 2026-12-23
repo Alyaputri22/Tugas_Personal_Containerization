@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sistem Inventaris Restoran{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% if current_user %}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 5v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">Sistem Inventaris Restoran</span>
+          <span class="brand-subtitle">Secure Containerized Portal</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+          Dashboard
+        </a>
+        <a class="nav-link {% if request.endpoint in ('transactions_list', 'transactions_create') %}active{% endif %}" href="{{ url_for('transactions_list') }}">
+          Transaksi Stok
+        </a>
+        {% if current_user.role == 'ADMIN' %}
+        <a class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}" href="{{ url_for('admin_panel') }}">
+          Panel Admin
+        </a>
+        {% endif %}
+      </nav>
+
+      <div class="user-panel">
+        <div class="user-chip" title="Akun yang sedang aktif">
+          <span class="user-name">{{ current_user.username }}</span>
+          <span class="role-badge {% if current_user.role == 'ADMIN' %}role-badge--admin{% else %}role-badge--user{% endif %}">
+            {{ current_user.role }}
+          </span>
+        </div>
+        <form class="inline-form" method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-nav-logout">Keluar</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="{% block main_class %}container{% endblock %}">
+    {% if current_user %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category in ('success', 'error', 'info', 'warning') else 'info' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if current_user %}
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Sistem Inventaris Restoran &mdash; Secure Containerized Application</span>
+      <span>Zero Trust &bull; RBAC &bull; Audit Logging Aktif</span>
+    </div>
+  </footer>
+  {% endif %}
+</body>
+</html>

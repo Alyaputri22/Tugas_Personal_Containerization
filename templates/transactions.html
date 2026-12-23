@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Transaksi Stok - Sistem Inventaris Restoran{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Transaksi Stok Masuk &amp; Keluar</h1>
+    <p class="page-subtitle">Pantau histori restock supplier dan pemakaian bahan baku oleh dapur restoran.</p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">&larr; Kembali ke Dashboard</a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-3" aria-label="Ringkasan transaksi">
+  <div class="kpi-card kpi-card--info">
+    <span class="kpi-label">Total Transaksi</span>
+    <span class="kpi-value">{{ total_tx }}</span>
+    <span class="kpi-note">Seluruh pergerakan stok</span>
+  </div>
+  <div class="kpi-card kpi-card--success">
+    <span class="kpi-label">Stok Masuk (IN)</span>
+    <span class="kpi-value kpi-value--success">{{ total_in }}</span>
+    <span class="kpi-note">Restock dan stok awal</span>
+  </div>
+  <div class="kpi-card kpi-card--accent">
+    <span class="kpi-label">Stok Keluar (OUT)</span>
+    <span class="kpi-value">{{ total_out }}</span>
+    <span class="kpi-note">Pemakaian operasional dapur</span>
+  </div>
+</section>
+
+{% if current_user.role == 'ADMIN' %}
+<section class="card">
+  <div class="card-header">
+    <h2>Catat Transaksi Stok Baru</h2>
+    <span class="role-badge role-badge--admin">KHUSUS ADMIN</span>
+  </div>
+  <div class="card-body">
+    {% if form_errors %}
+      <div class="alert alert-error mb-16" role="alert">
+        <strong>Transaksi Ditolak:</strong>
+        <ul>
+          {% for err in form_errors %}
+            <li>{{ err }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if ingredients %}
+      <form method="post" action="{{ url_for('transactions_create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid form-grid-4">
+          <div class="form-field">
+            <label for="ingredient_id">Bahan Baku <span class="required-mark">*</span></label>
+            <select class="form-control" id="ingredient_id" name="ingredient_id" required>
+              <option value="">-- Pilih bahan baku --</option>
+              {% for ing in ingredients %}
+                <option
+                  value="{{ ing.id }}"
+                  {% if form_data.ingredient_id == (ing.id|string) %}selected{% endif %}
+                >
+                  {{ ing.name }} (Sisa: {{ ing.quantity|fmt_qty }} {{ ing.unit }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="tx_type">Jenis Transaksi <span class="required-mark">*</span></label>
+            <select class="form-control" id="tx_type" name="tx_type" required>
+              {% for code, label in tx_types.items() %}
+                <option value="{{ code }}" {% if form_data.tx_type == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="quantity">Jumlah <span class="required-mark">*</span></label>
+            <input
+              class="form-control"
+              type="number"
+              id="quantity"
+              name="quantity"
+              value="{{ form_data.quantity }}"
+              step="0.01"
+              min="0.01"
+              max="1000000"
+              placeholder="0"
+              required
+            >
+          </div>
+
+          <div class="form-field">
+            <label for="notes">Keterangan</label>
+            <input
+              class="form-control"
+              type="text"
+              id="notes"
+              name="notes"
+              value="{{ form_data.notes }}"
+              placeholder="Restock pagi / pemakaian shift malam"
+              maxlength="250"
+            >
+          </div>
+        </div>
+
+        <div class="form-footer">
+          <button type="submit" class="btn btn-primary">Simpan Transaksi Stok</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="alert alert-info">
+        Belum ada bahan baku yang terdaftar. <a href="{{ url_for('add_item') }}">Tambahkan bahan baku terlebih dahulu</a> sebelum mencatat transaksi.
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% else %}
+<div class="alert alert-info mb-20">
+  <strong>Mode Baca Saja:</strong> Anda login sebagai <code>{{ current_user.username }}</code> dengan role <strong>USER</strong>.
+  Halaman ini hanya menampilkan riwayat transaksi stok; pencatatan stok masuk/keluar hanya dapat dilakukan oleh <strong>ADMIN</strong>.
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-header">
+    <h2>Riwayat Transaksi Stok</h2>
+    <span class="card-meta">Menampilkan maksimal 200 transaksi terbaru</span>
+  </div>
+
+  <div class="card-body card-body--bordered">
+    <form class="filter-bar" method="get" action="{{ url_for('transactions_list') }}">
+      <div class="filter-group filter-group--grow">
+        <label for="tx-search">Cari Bahan / Keterangan</label>
+        <input
+          class="form-control"
+          type="search"
+          id="tx-search"
+          name="q"
+          value="{{ search_q }}"
+          placeholder="Nama bahan atau catatan..."
+          maxlength="100"
+        >
+      </div>
+      <div class="filter-group">
+        <label for="tx-filter-type">Jenis</label>
+        <select class="form-control" id="tx-filter-type" name="type">
+          <option value="">Semua Jenis</option>
+          <option value="IN" {% if tx_filter == 'IN' %}selected{% endif %}>Stok Masuk (IN)</option>
+          <option value="OUT" {% if tx_filter == 'OUT' %}selected{% endif %}>Stok Keluar (OUT)</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-dark">Filter</button>
+        {% if search_q or tx_filter %}
+          <a class="btn btn-secondary" href="{{ url_for('transactions_list') }}">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Nama Bahan</th>
+          <th>Jenis</th>
+          <th class="text-right">Jumlah</th>
+          <th class="text-right">Stok Sebelum</th>
+          <th class="text-right">Stok Sesudah</th>
+          <th>Keterangan</th>
+          <th>Dicatat Oleh</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if transactions %}
+          {% for tx in transactions %}
+            <tr>
+              <td class="cell-nowrap">{{ tx.created_at }}</td>
+              <td class="cell-primary">
+                {{ tx.ingredient_name }}
+                {% if tx.ingredient_id is none %}
+                  <span class="text-muted">(item telah dihapus)</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if tx.tx_type == 'IN' %}
+                  <span class="badge badge-in">MASUK</span>
+                {% else %}
+                  <span class="badge badge-out">KELUAR</span>
+                {% endif %}
+              </td>
+              <td class="text-right text-num">{{ '+' if tx.tx_type == 'IN' else '-' }}{{ tx.quantity|fmt_qty }}</td>
+              <td class="text-right text-num">{{ tx.stock_before|fmt_qty }}</td>
+              <td class="text-right text-num">{{ tx.stock_after|fmt_qty }}</td>
+              <td class="cell-detail">{{ tx.notes or '-' }}</td>
+              <td class="cell-nowrap">{{ tx.performed_by }}</td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                <strong>Belum ada riwayat transaksi stok</strong>
+                <span>Transaksi stok masuk dan keluar akan tampil di sini secara otomatis.</span>
+              </div>
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

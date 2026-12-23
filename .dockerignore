@@ -1,0 +1,32 @@
+# Kecualikan file environment dan secret agar tidak masuk ke Docker image
+.env
+.env.*
+
+# Kecualikan riwayat Git dan konfigurasi editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Kecualikan cache dan artifact Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Kecualikan file database lokal dan folder data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+
+# Kecualikan virtual environment
+venv/
+.venv/
+
+# Kecualikan dokumentasi dan file sistem
+README.md
+.DS_Store
+Thumbs.db

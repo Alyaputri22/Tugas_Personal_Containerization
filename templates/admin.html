@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Panel Admin - Sistem Inventaris Restoran{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Panel Admin &amp; Security Audit Logs</h1>
+    <p class="page-subtitle">Manajemen informasi akun pengguna serta pemantauan jejak aktivitas keamanan (Zero Trust).</p>
+  </div>
+  <div class="header-actions">
+    <span class="role-badge role-badge--admin">AREA KHUSUS ADMIN</span>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">&larr; Dashboard</a>
+  </div>
+</div>
+
+<section class="kpi-grid" aria-label="Ringkasan keamanan">
+  <div class="kpi-card kpi-card--info">
+    <span class="kpi-label">Total Pengguna</span>
+    <span class="kpi-value">{{ total_users }}</span>
+    <span class="kpi-note">Akun aktif di database</span>
+  </div>
+  <div class="kpi-card kpi-card--accent">
+    <span class="kpi-label">Total Audit Log</span>
+    <span class="kpi-value">{{ total_logs }}</span>
+    <span class="kpi-note">Event tercatat (DB &amp; stdout)</span>
+  </div>
+  <div class="kpi-card {% if failed_logins > 0 %}kpi-card--warning{% else %}kpi-card--success{% endif %}">
+    <span class="kpi-label">Login Gagal</span>
+    <span class="kpi-value {% if failed_logins > 0 %}kpi-value--danger{% endif %}">{{ failed_logins }}</span>
+    <span class="kpi-note">Event <code>LOGIN_FAILED</code></span>
+  </div>
+  <div class="kpi-card {% if denied_count > 0 %}kpi-card--warning{% else %}kpi-card--success{% endif %}">
+    <span class="kpi-label">Akses Ditolak (403)</span>
+    <span class="kpi-value {% if denied_count > 0 %}kpi-value--danger{% endif %}">{{ denied_count }}</span>
+    <span class="kpi-note">Event <code>ACCESS_DENIED</code></span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Daftar Pengguna Terdaftar</h2>
+    <span class="card-meta">Password hash sengaja tidak ditampilkan demi keamanan</span>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Nama Lengkap</th>
+          <th>Role</th>
+          <th>Keamanan Kredensial</th>
+          <th>Dibuat Pada</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td class="cell-mono">#{{ u.id }}</td>
+            <td class="cell-primary">{{ u.username }}</td>
+            <td>{{ u.full_name }}</td>
+            <td>
+              <span class="role-badge {% if u.role == 'ADMIN' %}role-badge--admin{% else %}role-badge--user{% endif %}">
+                {{ u.role }}
+              </span>
+            </td>
+            <td>
+              <span class="badge badge-safe">Werkzeug Hash (Non-Plaintext)</span>
+            </td>
+            <td class="cell-nowrap">{{ u.created_at }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Status Kontrol Keamanan Aplikasi</h2>
+    <span class="badge badge-info">Zero Trust Hardened</span>
+  </div>
+  <div class="card-body">
+    <div class="security-grid">
+      <div class="security-item">
+        <div class="security-item-title">Password Hashing</div>
+        <div class="security-item-desc">Werkzeug <code>generate_password_hash</code> &amp; <code>check_password_hash</code>.</div>
+      </div>
+      <div class="security-item">
+        <div class="security-item-title">Secret Management</div>
+        <div class="security-item-desc">Seluruh kredensial dibaca dari environment variable tanpa hard-code.</div>
+      </div>
+      <div class="security-item">
+        <div class="security-item-title">Backend RBAC</div>
+        <div class="security-item-desc">Decorator <code>@login_required</code> &amp; <code>@role_required('ADMIN')</code> dengan HTTP 403.</div>
+      </div>
+      <div class="security-item">
+        <div class="security-item-title">Session Cookie Hardening</div>
+        <div class="security-item-desc">Flag <code>HttpOnly</code>, <code>SameSite=Lax</code>, dan regenerasi sesi saat login.</div>
+      </div>
+      <div class="security-item">
+        <div class="security-item-title">SQL Injection &amp; CSRF</div>
+        <div class="security-item-desc">100% parameterized query (<code>?</code>) dan token CSRF pada setiap form aksi.</div>
+      </div>
+      <div class="security-item">
+        <div class="security-item-title">HTTP Security Headers</div>
+        <div class="security-item-desc"><code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, CSP, dan log ke stdout.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Security Audit Logs</h2>
+    <span class="card-meta">Menampilkan maksimal 200 log keamanan terbaru</span>
+  </div>
+
+  <div class="card-body card-body--bordered">
+    <form class="filter-bar" method="get" action="{{ url_for('admin_panel') }}">
+      <div class="filter-group">
+        <label for="filter-action">Filter Jenis Aksi</label>
+        <select class="form-control" id="filter-action" name="action">
+          <option value="">Semua Aksi Keamanan</option>
+          {% for act in audit_actions %}
+            <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-dark">Terapkan Filter</button>
+        {% if action_filter %}
+          <a class="btn btn-secondary" href="{{ url_for('admin_panel') }}">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Username</th>
+          <th>Role</th>
+          <th>Aksi</th>
+          <th>IP Address</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if audit_logs %}
+          {% for log in audit_logs %}
+            <tr>
+              <td class="cell-nowrap">{{ log.timestamp }}</td>
+              <td class="cell-primary">{{ log.username }}</td>
+              <td>
+                {% if log.role == 'ADMIN' %}
+                  <span class="role-badge role-badge--admin">ADMIN</span>
+                {% elif log.role == 'USER' %}
+                  <span class="role-badge role-badge--user">USER</span>
+                {% elif log.role == 'SYSTEM' %}
+                  <span class="role-badge role-badge--system">SYSTEM</span>
+                {% else %}
+                  <span class="badge badge-neutral">{{ log.role }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge badge-action-{{ log.action }}">{{ log.action }}</span>
+              </td>
+              <td class="cell-mono">{{ log.ip_address }}</td>
+              <td class="cell-detail">{{ log.detail }}</td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="6">
+              <div class="empty-state">
+                <strong>Tidak ada log keamanan yang cocok</strong>
+                <span>Coba reset filter untuk menampilkan seluruh catatan audit.</span>
+              </div>
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

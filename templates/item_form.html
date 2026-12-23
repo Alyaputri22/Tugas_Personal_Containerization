@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Tambah Bahan Baku' if mode == 'add' else 'Edit Bahan Baku' }} - Sistem Inventaris Restoran{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Tambah Bahan Baku Baru' if mode == 'add' else 'Edit Bahan Baku' }}</h1>
+    <p class="page-subtitle">
+      {% if mode == 'add' %}
+        Daftarkan bahan baku baru ke inventaris restoran. Stok awal lebih dari 0 akan otomatis tercatat di riwayat transaksi.
+      {% else %}
+        Perbarui informasi bahan baku. Untuk pencatatan restock atau pemakaian harian, gunakan menu Transaksi Stok.
+      {% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">&larr; Kembali ke Dashboard</a>
+  </div>
+</div>
+
+<section class="card form-narrow">
+  <div class="card-header">
+    <h2>{{ 'Formulir Bahan Baku Baru' if mode == 'add' else 'Perbarui Data Bahan Baku' }}</h2>
+    <span class="role-badge role-badge--admin">KHUSUS ADMIN</span>
+  </div>
+  <div class="card-body">
+    {% if errors %}
+      <div class="alert alert-error mb-18" role="alert">
+        <strong>Validasi Gagal:</strong>
+        <ul>
+          {% for err in errors %}
+            <li>{{ err }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('add_item') if mode == 'add' else url_for('edit_item', item_id=item_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-grid">
+        <div class="form-field form-field--full">
+          <label for="name">Nama Bahan Baku <span class="required-mark">*</span></label>
+          <input
+            class="form-control"
+            type="text"
+            id="name"
+            name="name"
+            value="{{ form_data.name }}"
+            placeholder="Contoh: Bawang Merah Brebes"
+            maxlength="100"
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="category">Kategori <span class="required-mark">*</span></label>
+          <select class="form-control" id="category" name="category" required>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if form_data.category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="unit">Satuan <span class="required-mark">*</span></label>
+          <input
+            class="form-control"
+            type="text"
+            id="unit"
+            name="unit"
+            list="unit-options"
+            value="{{ form_data.unit }}"
+            placeholder="kg, liter, botol, ikat..."
+            maxlength="30"
+            required
+          >
+          <datalist id="unit-options">
+            {% for u in suggested_units %}
+              <option value="{{ u }}">
+            {% endfor %}
+          </datalist>
+        </div>
+
+        <div class="form-field">
+          <label for="quantity">
+            {{ 'Stok Awal' if mode == 'add' else 'Stok Saat Ini' }}
+            <span class="required-mark">*</span>
+          </label>
+          <input
+            class="form-control"
+            type="number"
+            id="quantity"
+            name="quantity"
+            value="{{ form_data.quantity }}"
+            step="0.01"
+            min="0"
+            max="1000000"
+            required
+          >
+          <span class="field-hint">Mendukung angka desimal (misal: 2.5 kg).</span>
+        </div>
+
+        <div class="form-field">
+          <label for="min_stock">Stok Minimum <span class="required-mark">*</span></label>
+          <input
+            class="form-control"
+            type="number"
+            id="min_stock"
+            name="min_stock"
+            value="{{ form_data.min_stock }}"
+            step="0.01"
+            min="0"
+            max="1000000"
+            required
+          >
+          <span class="field-hint">Status berubah menjadi "Menipis" saat stok &le; nilai ini.</span>
+        </div>
+
+        <div class="form-field form-field--full">
+          <label for="supplier">Supplier</label>
+          <input
+            class="form-control"
+            type="text"
+            id="supplier"
+            name="supplier"
+            value="{{ form_data.supplier }}"
+            placeholder="Contoh: PT Segar Poultry Nusantara"
+            maxlength="120"
+          >
+        </div>
+      </div>
+
+      <div class="form-footer">
+        <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">Batal</a>
+        <button type="submit" class="btn btn-primary">
+          {{ 'Simpan Bahan Baku' if mode == 'add' else 'Simpan Perubahan' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}ACCESS DENIED (403) - Sistem Inventaris Restoran{% endblock %}
+
+{% block content %}
+<section class="status-page" aria-labelledby="denied-heading">
+  <div class="status-card status-card--denied">
+    <div class="status-icon" aria-hidden="true">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L4 5v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V5l-8-3z"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+      </svg>
+    </div>
+
+    <div class="status-code status-code--denied">HTTP 403 FORBIDDEN</div>
+    <h1 id="denied-heading">ACCESS DENIED (403)</h1>
+
+    <p class="status-message">
+      {% if message %}
+        {{ message }}
+      {% else %}
+        Maaf, akun Anda dengan role <strong>{{ current_user.role if current_user else 'USER' }}</strong>
+        tidak memiliki izin untuk mengakses halaman atau menjalankan tindakan ini.
+        Sesuai prinsip <strong>Least Privilege</strong>, fitur manajemen dan panel admin
+        hanya diperbolehkan bagi pengguna dengan role <strong>ADMIN</strong>.
+      {% endif %}
+    </p>
+
+    <div class="denied-meta">
+      <div><strong>Pengguna aktif:</strong> {{ current_user.username if current_user else '-' }} (role: <code>{{ current_user.role if current_user else 'NONE' }}</code>)</div>
+      <div><strong>Resource diminta:</strong> <code>{{ requested_path or request.path }}</code></div>
+      <div><strong>Status logging:</strong> Kejadian ini telah dicatat ke <code>audit_logs</code> dan log server (<code>stdout</code>).</div>
+    </div>
+
+    <div class="status-actions">
+      <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Kembali ke Dashboard</a>
+      <a class="btn btn-secondary" href="{{ url_for('transactions_list') }}">Lihat Riwayat Transaksi</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

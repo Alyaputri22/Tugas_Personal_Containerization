@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Login - Sistem Inventaris Restoran{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block main_class %}container-auth{% endblock %}
+
+{% block content %}
+<section class="auth-card" aria-labelledby="login-heading">
+  <div class="auth-header">
+    <div class="auth-logo" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L4 5v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V5l-8-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
+    <h1 id="login-heading">Sistem Inventaris Restoran</h1>
+    <p>Masuk dengan akun terdaftar untuk mengakses portal inventaris</p>
+  </div>
+
+  <div class="auth-body">
+    {% if error %}
+      <div class="alert alert-error mb-16" role="alert">
+        <strong>Login Gagal:</strong> {{ error }}
+      </div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category in ('success', 'error', 'info', 'warning') else 'info' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('login') }}" autocomplete="off">
+      {% if request.args.get('next') %}
+        <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+      {% endif %}
+
+      <div class="form-field">
+        <label for="username">Username</label>
+        <input
+          class="form-control"
+          type="text"
+          id="username"
+          name="username"
+          value="{{ username or '' }}"
+          placeholder="Masukkan username"
+          maxlength="64"
+          required
+          autofocus
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+        <input
+          class="form-control"
+          type="password"
+          id="password"
+          name="password"
+          placeholder="Masukkan password"
+          maxlength="200"
+          required
+        >
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Masuk ke Sistem</button>
+    </form>
+  </div>
+
+  <div class="auth-footer">
+    Autentikasi dilindungi hashing password Werkzeug, cookie <code>HttpOnly</code>,
+    kontrol akses berbasis role (RBAC), dan pencatatan audit otomatis.
+  </div>
+</section>
+{% endblock %}

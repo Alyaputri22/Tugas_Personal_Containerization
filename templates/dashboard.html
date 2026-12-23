@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Sistem Inventaris Restoran{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Dashboard Inventaris Bahan Baku</h1>
+    <p class="page-subtitle">Pantau ketersediaan bahan dapur, status stok minimum, dan riwayat transaksi secara real-time.</p>
+  </div>
+  <div class="header-actions">
+    {% if current_user.role == 'ADMIN' %}
+      <a class="btn btn-secondary" href="{{ url_for('transactions_list') }}">Catat Transaksi Stok</a>
+      <a class="btn btn-primary" href="{{ url_for('add_item') }}">+ Tambah Bahan Baku</a>
+    {% else %}
+      <span class="readonly-pill">Akses Baca Saja (Read-Only)</span>
+    {% endif %}
+  </div>
+</div>
+
+<section class="kpi-grid" aria-label="Ringkasan inventaris">
+  <div class="kpi-card kpi-card--accent">
+    <span class="kpi-label">Total Jenis Bahan</span>
+    <span class="kpi-value">{{ total_items }}</span>
+    <span class="kpi-note">Terdaftar di gudang restoran</span>
+  </div>
+
+  <div class="kpi-card {% if low_stock_count > 0 %}kpi-card--warning{% else %}kpi-card--success{% endif %}">
+    <span class="kpi-label">Bahan Stok Menipis</span>
+    <span class="kpi-value {% if low_stock_count > 0 %}kpi-value--danger{% else %}kpi-value--success{% endif %}">
+      {{ low_stock_count }}
+    </span>
+    <span class="kpi-note">
+      {% if low_stock_count > 0 %}
+        Stok saat ini &le; stok minimum
+      {% else %}
+        Seluruh bahan dalam batas aman
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="kpi-card kpi-card--info">
+    <span class="kpi-label">Total Transaksi</span>
+    <span class="kpi-value">{{ total_transactions }}</span>
+    <span class="kpi-note">Riwayat stok masuk &amp; keluar</span>
+  </div>
+
+  <div class="kpi-card">
+    <span class="kpi-label">Status User &amp; Role</span>
+    <span class="kpi-value kpi-value--sm">
+      <span>{{ current_user.username }}</span>
+      <span class="role-badge {% if current_user.role == 'ADMIN' %}role-badge--admin{% else %}role-badge--user{% endif %}">
+        {{ current_user.role }}
+      </span>
+    </span>
+    <span class="kpi-note">
+      {% if current_user.role == 'ADMIN' %}
+        Izin penuh: CRUD, transaksi &amp; panel admin
+      {% else %}
+        Izin terbatas: lihat dashboard &amp; riwayat
+      {% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-body">
+    <form class="filter-bar" method="get" action="{{ url_for('dashboard') }}">
+      <div class="filter-group filter-group--grow">
+        <label for="search-q">Cari Bahan / Supplier</label>
+        <input
+          class="form-control"
+          type="search"
+          id="search-q"
+          name="q"
+          value="{{ search_q }}"
+          placeholder="Contoh: Ayam, Cabai, PT Segar..."
+          maxlength="100"
+        >
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-category">Kategori</label>
+        <select class="form-control" id="filter-category" name="category">
+          <option value="">Semua Kategori</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-status">Status Stok</label>
+        <select class="form-control" id="filter-status" name="status">
+          <option value="">Semua Status</option>
+          <option value="low" {% if selected_status == 'low' %}selected{% endif %}>Stok Menipis</option>
+          <option value="safe" {% if selected_status == 'safe' %}selected{% endif %}>Stok Aman</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-dark">Terapkan Filter</button>
+        {% if has_filter %}
+          <a class="btn btn-secondary" href="{{ url_for('dashboard') }}">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Daftar Bahan Baku Restoran</h2>
+    <span class="card-meta">
+      {% if has_filter %}
+        Menampilkan {{ items|length }} dari {{ total_items }} bahan baku
+      {% else %}
+        Total {{ items|length }} bahan baku
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nama Bahan</th>
+          <th>Kategori</th>
+          <th class="text-right">Stok Saat Ini</th>
+          <th>Satuan</th>
+          <th class="text-right">Stok Minimum</th>
+          <th>Status</th>
+          <th>Supplier</th>
+          <th>Terakhir Diperbarui</th>
+          {% if current_user.role == 'ADMIN' %}
+            <th class="text-right">Aksi</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% if items %}
+          {% for item in items %}
+            {% set is_low = item.quantity <= item.min_stock %}
+            <tr class="{% if is_low %}row-low{% endif %}">
+              <td class="cell-primary">{{ item.name }}</td>
+              <td>
+                <span class="badge badge-cat-{{ item.category|lower }}">{{ item.category }}</span>
+              </td>
+              <td class="text-right text-num">{{ item.quantity|fmt_qty }}</td>
+              <td>{{ item.unit }}</td>
+              <td class="text-right text-num">{{ item.min_stock|fmt_qty }}</td>
+              <td>
+                {% if is_low %}
+                  <span class="badge badge-low">Menipis</span>
+                {% else %}
+                  <span class="badge badge-safe">Aman</span>
+                {% endif %}
+              </td>
+              <td>{{ item.supplier or '-' }}</td>
+              <td class="cell-nowrap">
+                <div>{{ item.updated_at }}</div>
+                {% if item.updated_by %}
+                  <div class="text-muted">oleh {{ item.updated_by }}</div>
+                {% endif %}
+              </td>
+              {% if current_user.role == 'ADMIN' %}
+                <td class="text-right cell-nowrap">
+                  <div class="action-group">
+                    <a class="btn btn-sm btn-secondary" href="{{ url_for('edit_item', item_id=item.id) }}">
+                      Edit
+                    </a>
+                    <details class="delete-confirm">
+                      <summary class="btn btn-sm btn-danger-outline">Hapus</summary>
+                      <div class="confirm-box">
+                        <p>Hapus bahan <strong>{{ item.name }}</strong>? Riwayat transaksi lama tetap tersimpan.</p>
+                        <div class="confirm-actions">
+                          <form class="inline-form" method="post" action="{{ url_for('delete_item', item_id=item.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-danger">Ya, Hapus</button>
+                          </form>
+                        </div>
+                      </div>
+                    </details>
+                  </div>
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="{% if current_user.role == 'ADMIN' %}9{% else %}8{% endif %}">
+              <div class="empty-state">
+                <strong>Tidak ada bahan baku yang ditemukan</strong>
+                {% if has_filter %}
+                  <span>Ubah kata kunci pencarian atau filter kategori, lalu coba kembali.</span>
+                {% else %}
+                  <span>Belum ada data bahan baku tersimpan di sistem.</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
